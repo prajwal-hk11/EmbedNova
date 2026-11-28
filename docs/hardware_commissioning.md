@@ -1,0 +1,86 @@
+# EMBEDNOVA Hardware Commissioning
+
+## Current phase boundary
+
+The ESP32 USB diagnostic was uploaded and verified with the main circuit disconnected. Keep the 12 V adapter, 5 V adapter, sensors, LCD, relay modules and loads disconnected for now. The main EMBEDNOVA firmware has **not** been uploaded. Do not reconnect the circuit or apply external power until component identities/ratings, dividers, relay behavior and wiring have been checked.
+
+This is an educational low-voltage DC demonstration, not certified protection equipment. Never connect AC mains, open an adapter, bypass a fuse, or create a short circuit.
+
+## Pre-power checks
+
+Before any step using an external supply:
+
+- Record the exact ACS712 variant and obtain its module/sensor datasheet. Common nominal sensitivities are 185 mV/A (05B), 100 mV/A (20B), and 66 mV/A (30B); use the exact documented value, not this list as verification.
+- Record the load voltage/current/power ratings, wire ratings, fuse ratings, and relay DC switching rating. Do not guess a fuse value.
+- Confirm each relay module's trigger polarity and whether its input reliably accepts 3.3 V.
+- Confirm LCD backpack SDA/SCL pull-up voltage. Use a bidirectional level converter if those lines can be pulled to 5 V.
+- Check the resistor divider values and wiring with all supplies disconnected.
+- Confirm relay inputs have a hardware-defined de-energized state during ESP32 reset. Software cannot guarantee GPIO level before firmware starts; use appropriate interface/pull resistors after checking the relay module.
+- Keep USB and external 5 V/VIN power isolated unless the ESP32 board power arrangement has been verified.
+
+## Staged procedure
+
+Do the steps in order. A failed or uncertain check is a stop condition; do not advance to external power or feeder connection.
+
+### 1. ESP32 USB communication — completed
+
+- Connect only the ESP32 by USB.
+- Windows detected `COM3`, Silicon Labs CP210x USB-to-UART (VID `10C4`, PID `EA60`); the device and driver reported OK.
+- The isolated diagnostic emitted `EMBEDNOVA ESP32 ONLINE`, chip information, and heartbeats every two seconds at 115200 baud.
+- Keep `firmware/usb_diagnostic` separate from the main firmware.
+
+### 2. 5 V supply — later, with external hardware still separate
+
+Only after the pre-power checks, measure the adapter output at its marked low-voltage output terminals with a meter, before connecting it to any module. Compare with the adapter label and the input ranges of every intended module. Stop if polarity or voltage is outside ratings. Never open the adapter.
+
+### 3. Common ground — power removed
+
+With all supplies unplugged, inspect the planned signal-ground connections. Shared sensor/relay/control signals need a common low-voltage reference as required by the verified circuit. Do not join supply positives. Check the planned ground path for continuity while unpowered; do not use continuity mode on powered equipment.
+
+### 4. LCD
+
+With the LCD disconnected from the ESP32, verify its supply requirement, I2C address and SDA/SCL pull-up voltage. The ESP32 pins are 3.3 V logic. Fit a bidirectional level converter if the backpack pulls either bus line to 5 V. Later, verify text and address with the main circuit still isolated from feeder power.
+
+### 5–6. ACS712 sensors 1 and 2
+
+The currently proposed divider in firmware is **22 kOhm series from sensor OUT to the ADC node, 10 kOhm from the ADC node to ground** (attenuation 10/32; firmware multiplies the measured ADC voltage by 3.2). This intentionally replaces the initial 10 kOhm series / 22 kOhm shunt arrangement: that initial divider could place about 3.44 V at the ADC node for a 5 V sensor output and is not accepted without proving the sensor's maximum output is lower.
+
+After the divider and exact module output range have been checked, measure the ADC node against ESP32 ground before connecting it to GPIO 34 or 35. Keep it within the ESP32 ADC input range and below the firmware's 3.10 V validity ceiling under all expected conditions. Do not connect sensor OUT directly to an ESP32 pin.
+
+Later, power one sensor from its verified regulated supply with no load current. Measure its OUT and divider-node voltages. The zero-current OUT is expected near the module's documented offset (often near half its supply, but verify the datasheet/module). Firmware calibrates at boot, so both sensors must be powered and unloaded at boot. Confirm displayed current is near zero against a meter before applying a rated load. Repeat independently for the second sensor.
+
+Set `ACS712_SENSITIVITY_MV_PER_A` in `firmware/include/config.h` to the exact variant's documented value. The checked-in 185 mV/A is only the 05B demo default, not a verified physical sensor specification. The 1.50 A fault threshold is also a demonstration value and must be calibrated for the actual rated loads.
+
+### 7–8. Relays 1 and 2
+
+Keep loads and 12 V feeder wiring disconnected. First identify COM/NO/NC from module markings or datasheet; verify COM-NO is open with the coil de-energized. Confirm DC switching ratings. Check active-HIGH/active-LOW behavior and 3.3 V input compatibility from module documentation or isolated bench measurements. Set `RELAY1_ACTIVE_HIGH` and `RELAY2_ACTIVE_HIGH` independently in `firmware/include/config.h` only after verification. Never infer relay state from a software command alone.
+
+### 9. Supply voltage measurement
+
+The proposed voltage divider is 47 kOhm from supply positive to ADC and 10 kOhm from ADC to ground (ratio 5.7). At a measured 12.0 V input, the expected ADC node is about 2.11 V. Calculate from the actual measured source voltage and resistor values. Measure the ADC node before connecting GPIO 32; it must stay below 3.10 V for the configured range. The firmware reports invalid voltage when the ADC reading is outside its valid range.
+
+### 10. Wi-Fi
+
+After sensors and firmware configuration are checked, configure local Wi-Fi in the ignored `firmware/include/secrets.h` file (copy `secrets.example.h`). Do not commit credentials. Verify the ESP32 IP over Serial and check `/api/health` and `/api/status`.
+
+### 11. Dashboard
+
+Enter the ESP32 IP in dashboard settings. Confirm connected/offline indication, live API values, sensor-invalid presentation, event list and fault status. Confirm requests to `/api/arm` and `/api/reset` are only deliberate operator actions; firmware safety checks remain authoritative. A reset is rejected while a fault condition remains.
+
+### 12–13. Feeders 1 and 2
+
+Only after all preceding checks pass and component ratings/fuses/wiring are verified, test one feeder at a time through its documented rated load. Measure supply voltage and load current independently. Compare with dashboard values. Keep the other feeder disconnected during each first test. Stop for unexpected current, heating, odor, relay chatter, unstable readings or voltage outside the component ratings.
+
+### 14. Independent fault isolation
+
+Use a controlled, rated variable DC load or a documented current source to raise one feeder above the configured demonstration threshold. Never create a direct short or exceed the supply, wiring, fuse, relay or load ratings. Verify that only that feeder's relay opens, the other feeder remains operating, and an event is recorded. Remove the overload and verify reset is refused until the sensor is valid and current is below the reset hysteresis threshold. Then test the other feeder separately.
+
+## Firmware behavior relevant to commissioning
+
+- Both relays boot de-energized; the firmware does not automatically energize feeders at startup.
+- `/api/arm` is an explicit operator request. It arms only feeders with valid calibrated sensors, valid supply voltage, no latched fault and safe measured current.
+- Sensor failure isolates and latches only the affected feeder. The healthy feeder is not opened due to the other sensor's failure.
+- `/api/reset` refuses reset if any latched feeder still has an invalid sensor, unsafe current or invalid supply voltage.
+- Wi-Fi loss does not disable local sensing/protection or automatically change relay states. The dashboard shows an offline condition.
+- ESP32 reset/watchdog safety still depends on verified relay-module input bias and active polarity while the processor pins are not yet configured.
+- ADC range checks catch rail and implausible sensor output values, but a disconnected analog output wire that floats at a plausible midpoint cannot be reliably distinguished in software alone. Verify wiring and consider a hardware bias/diagnostic circuit before relying on disconnection detection.
