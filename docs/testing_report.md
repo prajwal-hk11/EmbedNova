@@ -32,6 +32,23 @@ No physical test is reported as passed unless it has been performed. The firmwar
 - supply polarity, common ground and fuse/load ratings are verified,
 - the ESP32 and USB/external supply arrangement is confirmed safe.
 
+## Final integration readiness
+
+| Stage | Status |
+|---|---|
+| Software source at local commit `95ffe94` | READY |
+| ESP32 main firmware build | PASS |
+| Native protection tests | PASS |
+| Dashboard build/lint | PASS |
+| USB diagnostic verification | PASS |
+| Main firmware upload | HOLD — approved only after the physical upload gate in `hardware_commissioning.md` |
+| Control-only startup | NOT PHYSICALLY TESTED |
+| Sensor zero-offset calibration | NOT PHYSICALLY TESTED |
+| Relay polarity and 3.3 V compatibility | NOT PHYSICALLY TESTED |
+| LCD I2C/level compatibility | NOT PHYSICALLY TESTED |
+| Buzzer transistor circuit | NOT PHYSICALLY TESTED |
+| Independent feeder isolation | NOT PHYSICALLY TESTED |
+
 ## Commands used
 
 ```powershell

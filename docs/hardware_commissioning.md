@@ -4,6 +4,62 @@
 
 The ESP32 USB diagnostic was uploaded and verified with the main circuit disconnected. Keep the 12 V adapter, 5 V adapter, sensors, LCD, relay modules and loads disconnected for now. The main EMBEDNOVA firmware has **not** been uploaded. Do not reconnect the circuit or apply external power until component identities/ratings, dividers, relay behavior and wiring have been checked.
 
+## Short practical commissioning sequence
+
+Stop at the first failed or unverified check. Do not upload the main firmware merely because the software builds.
+
+### Physical upload gate
+
+The main firmware is ready for upload only when all of these are physically confirmed:
+
+1. The 12 V adapter output polarity, unloaded voltage and 1.5 A / 18 W rating match the intended circuit.
+2. The 5 V control supply output has been measured and is suitable for the relay modules, LCD and sensors.
+3. The actual load current, load voltage, wire rating, fuse rating, connector rating and relay DC switching rating are recorded.
+4. Both ACS712 modules are identified, their exact sensitivity is established, and the 22 kΩ series / 10 kΩ shunt divider nodes measure within the ESP32 ADC range.
+5. Both relay modules are confirmed COM/NO/NC, trigger polarity, 3.3 V input acceptance and safe de-energized input state.
+6. The LCD I2C address and its SDA/SCL pull-up voltage are confirmed; 5 V pull-ups are isolated with a level converter if required.
+7. The BC547 pinout, base resistor, base-emitter pull-down and buzzer current/voltage are verified. Magnetic buzzers require suitable flyback protection.
+8. 12 V positive has not been connected to any ESP32 GPIO or the ESP32 5 V/VIN pin. Common ground and supply isolation are confirmed.
+
+### A. Upload and control-only startup
+
+1. Disconnect all 12 V, 5 V, sensor, relay, LCD and load wiring except USB.
+2. Configure `firmware/include/secrets.h` locally if Wi-Fi is needed.
+3. Upload the main firmware with:
+
+```powershell
+cd D:\en\EmbedNova\firmware
+C:\Users\prajw\.platformio\penv\Scripts\platformio.exe run -t upload -e esp32dev
+C:\Users\prajw\.platformio\penv\Scripts\platformio.exe device monitor -b 115200
+```
+
+4. At this stage, verify boot, LCD communication and Serial operation. Do not apply feeder power.
+5. Confirm both relays remain off and GPIO25/GPIO26 command the verified active state only.
+
+### B. Instrumented low-voltage integration
+
+1. With power removed, connect common ground, LCD, relay control grounds and sensor grounds.
+2. Do not connect external 5 V positive to ESP32 VIN/5 V while USB remains connected unless the board arrangement is verified.
+3. Connect the 5 V control supply and LCD first. Verify I2C text and address.
+4. Connect and power one ACS712 with no load. Measure sensor OUT and the GPIO34/35 divider junction.
+5. Repeat the same check on GPIO35 with no load. Capture zero-current offsets from Serial or physically measured values.
+6. Set the exact sensitivity and only then set a rated feeder threshold.
+7. Connect the 47 kΩ/10 kΩ supply divider to GPIO32 without applying 12 V. Apply 12 V only after verifying the divider node is safe.
+8. Measure the 12 V bus with a meter and confirm GPIO32 remains below 3.10 V.
+
+### C. Normal operation and isolation test
+
+1. Leave both loads and controlled fault-load devices disconnected.
+2. Energize the 12 V bus and 5 V control supply through rated fuses.
+3. Arm from `/api/arm` or the dashboard only after both sensor values are valid and the supply reads 11.0–13.5 V.
+4. Connect one known rated load to Feeder 1 and then verify current against a meter and the dashboard.
+5. Repeat independently for Feeder 2.
+6. With both healthy loads operating within the combined 1.35 A firmware limit, apply an approved controlled load increase to Feeder 1 only.
+7. Verify the dashboard, LCD and event log report a Feeder 1 fault and Relay 1 opens; Relay 2 remains on.
+8. Remove the controlled overload. A reset will be refused while the current or supply remains unsafe.
+9. Reset only after the current is below threshold minus 0.05 A hysteresis and the sensor/supply remain valid.
+10. Repeat the isolation test with Feeder 2.
+
 ## Live hardware evidence
 
 - Both ACS712 boards are marked `ACS712T / ELC-30A / 24412`.
