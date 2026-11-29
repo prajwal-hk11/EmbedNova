@@ -1,9 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, AlertTriangle, Bolt, Gauge, Radio, RotateCcw, Settings, ShieldCheck, Wifi, WifiOff, Zap } from 'lucide-react'
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import './App.css'
 
-type Feeder = { current: number; status: string; relay: string; sensor_valid: boolean }
+type Feeder = {
+  current: number
+  status: string
+  relay: string
+  sensor_valid: boolean
+  overcurrent_threshold?: number
+}
 type Status = {
   system: string
   timestamp_ms: number
@@ -12,6 +18,8 @@ type Status = {
   fault: boolean
   armed: boolean
   overcurrent_threshold: number
+  main_supply_limit?: number
+  main_supply_limit_active?: boolean
   wifi: string
   ip: string
   feeder1: Feeder
@@ -64,6 +72,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [connectionError, setConnectionError] = useState('')
   const [clock, setClock] = useState(() => new Date())
+  const previousFaultsRef = useRef(false)
 
   const baseUrl = activeIp.trim() ? (activeIp.startsWith('http') ? activeIp.trim() : `http://${activeIp.trim()}`) : ''
 
@@ -195,6 +204,37 @@ function App() {
     }
   }
 
+  const enableNotifications = async () => {
+    if (!('Notification' in window)) {
+      setConnectionError('Browser notifications are not supported on this device.')
+      return
+    }
+    const permission = await Notification.requestPermission()
+    if (permission !== 'granted') {
+      setConnectionError('Browser notification permission was not granted.')
+    } else {
+      setConnectionError('Browser fault notifications enabled.')
+    }
+  }
+
+  const activeFeederFaultSummary = activeFeederFaults.length
+    ? activeFeederFaults.map(({ name, feeder }) => `${name}: ${feeder.status}`).join('; ')
+    : 'A system fault was detected.'
+
+  useEffect(() => {
+    if (!connected || !status.fault) {
+      previousFaultsRef.current = false
+      return
+    }
+    if (previousFaultsRef.current) return
+    previousFaultsRef.current = true
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('EMBEDNOVA feeder fault', {
+        body: activeFeederFaultSummary,
+      })
+    }
+  }, [connected, status.fault, activeFeederFaultSummary])
+
   const feederCard = (name: string, feeder: Feeder) => (
     <article className={`panel feeder-card ${feeder.status === 'FAULT' ? 'fault' : ''}`}>
       <div className="panel-heading">
@@ -289,9 +329,11 @@ function App() {
             <label>ESP32 IP address<input value={ip} onChange={(event) => setIp(event.target.value)} placeholder="192.168.1.50" /></label>
             <div className="settings-status"><span>API</span><b>{connected ? 'REACHABLE' : 'UNAVAILABLE'}</b></div>
             <div className="settings-status"><span>Overcurrent threshold</span><b>{connected ? `${status.overcurrent_threshold.toFixed(2)} A` : '—'}</b></div>
+            <div className="settings-status"><span>Shared supply limit</span><b>{connected ? `${(status.main_supply_limit ?? 1.35).toFixed(2)} A${status.main_supply_limit_active ? ' — ACTIVE' : ''}` : '—'}</b></div>
             <button className="save-button" onClick={saveIp}>{connected ? 'Reconnect' : 'Connect dashboard'}</button>
             <button className="arm-button" onClick={armFeeders} disabled={!connected}>Arm eligible feeders</button>
             <button className="arm-button disarm-button" onClick={disarmFeeders} disabled={!connected || !status.armed}>Disarm both feeders</button>
+            <button className="arm-button" onClick={enableNotifications}>Enable fault notifications</button>
           </article>
         </section>
       </main>

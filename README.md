@@ -8,6 +8,7 @@ Smart Grid Fault Detection and Isolation System for a low-voltage DC demonstrati
 - 2x ACS712 current sensors
 - 2x relay modules
 - 16x2 I2C LCD
+- 12 V DC, 1.5 A maximum shared adapter
 - React/TypeScript dashboard
 - PlatformIO Arduino firmware
 
@@ -71,6 +72,8 @@ Enter the ESP32 IP address in the dashboard settings. Dashboard demo mode is cle
 
 - Dashboard production build: passed locally.
 - ESP32 PlatformIO firmware compile: passed locally.
+- USB diagnostic PlatformIO firmware compile: passed locally.
+- Native protection tests: 4 passed locally.
 - Dashboard lint: passed locally.
 - Physical hardware: not tested by this environment.
 - Sensor calibration, divider ratios, relay polarity, LCD address and Wi-Fi credentials require physical verification.

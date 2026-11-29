@@ -7,7 +7,8 @@
 | ESP32 firmware compile | PASS | PlatformIO build succeeded for `esp32dev`; firmware ELF and BIN produced |
 | Dashboard production build | PASS | TypeScript/Vite build succeeded |
 | Dashboard lint | PASS | `npm run lint` completed without findings |
-| Host-side protection tests | NOT TESTED | PlatformIO native runner could not find `gcc/g++` in this Windows environment |
+| USB diagnostic firmware compile | PASS | PlatformIO build succeeded for `esp32dev` |
+| Host-side protection tests | PASS | 4 native Unity tests passed after MinGW GCC was installed and configured |
 | ESP32 API implementation | NOT TESTED | Requires uploaded firmware and Wi-Fi connectivity |
 | Sensor calculation | NOT TESTED | Requires exact sensor datasheets and known load current |
 | Overcurrent threshold | NOT TESTED | Requires hardware and configured rated load |

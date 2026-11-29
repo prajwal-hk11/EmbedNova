@@ -14,6 +14,8 @@ struct Feeder {
   float currentA = 0.0f;
   float smoothedA = 0.0f;
   float zeroOffsetV = 0.0f;
+  float thresholdA = 0.50f;
+  float sensitivityMvPerA = ACS712_NOMINAL_SENSITIVITY_MV_PER_A;
   bool relayOn = false;
   bool faultLatched = false;
   bool sensorValid = false;
@@ -33,8 +35,9 @@ EventRecord events[40];
 uint8_t eventCount = 0;
 uint8_t eventHead = 0;
 float supplyVoltage = 0.0f;
+float smoothedSupplyVoltage = 0.0f;
 bool supplyVoltageValid = false;
-float overcurrentThresholdA = DEFAULT_OVERCURRENT_A;
+bool previousSupplyVoltageValid = false;
 uint32_t faultPersistenceMs = DEFAULT_FAULT_PERSIST_MS;
 uint32_t bootTimeMs = 0;
 uint32_t lastSampleMs = 0;
@@ -148,7 +151,12 @@ void sendJsonStatus() {
   doc["timestamp_ms"] = millis() - bootTimeMs;
   doc["voltage"] = supplyVoltage;
   doc["voltage_valid"] = supplyVoltageValid;
-  doc["overcurrent_threshold"] = overcurrentThresholdA;
+  doc["overcurrent_threshold"] = feeders[0].thresholdA;
+  doc["main_supply_limit"] = MAIN_SUPPLY_CURRENT_LIMIT_A;
+  doc["main_supply_limit_active"] = !currentWithinSharedLimit(
+    feeders[0].currentA, feeders[1].currentA, MAIN_SUPPLY_CURRENT_LIMIT_A);
+  doc["voltage_min"] = ARM_MIN_SUPPLY_V;
+  doc["voltage_max"] = ARM_MAX_SUPPLY_V;
   doc["armed"] = feeders[0].relayOn || feeders[1].relayOn;
   doc["fault"] = feeders[0].faultLatched || feeders[1].faultLatched;
   doc["wifi"] = wifiConnected ? "CONNECTED" : "DISCONNECTED";
@@ -158,11 +166,17 @@ void sendJsonStatus() {
   feeder1["status"] = !feeders[0].sensorValid ? "SENSOR_ERROR" : (feeders[0].faultLatched ? "FAULT" : "NORMAL");
   feeder1["relay"] = feeders[0].relayOn ? "ON" : "OFF";
   feeder1["sensor_valid"] = feeders[0].sensorValid;
+  feeder1["overcurrent_threshold"] = feeders[0].thresholdA;
+  feeder1["sensitivity_nominal_mv_per_a"] = feeders[0].sensitivityMvPerA;
+  feeder1["calibration_state"] = feeders[0].calibrated ? "ZERO_OFFSET_ONLY" : "NOT_CALIBRATED";
   JsonObject feeder2 = doc["feeder2"].to<JsonObject>();
   feeder2["current"] = feeders[1].currentA;
   feeder2["status"] = !feeders[1].sensorValid ? "SENSOR_ERROR" : (feeders[1].faultLatched ? "FAULT" : "NORMAL");
   feeder2["relay"] = feeders[1].relayOn ? "ON" : "OFF";
   feeder2["sensor_valid"] = feeders[1].sensorValid;
+  feeder2["overcurrent_threshold"] = feeders[1].thresholdA;
+  feeder2["sensitivity_nominal_mv_per_a"] = feeders[1].sensitivityMvPerA;
+  feeder2["calibration_state"] = feeders[1].calibrated ? "ZERO_OFFSET_ONLY" : "NOT_CALIBRATED";
   String output;
   serializeJson(doc, output);
   server.send(200, "application/json", output);
@@ -187,7 +201,7 @@ void handleReset() {
     if (feeders[i].faultLatched && !resetSafe(
           feeders[i].sensorValid,
           feeders[i].currentA,
-          overcurrentThresholdA,
+        feeders[i].thresholdA,
           DEFAULT_CURRENT_HYSTERESIS_A,
           supplyVoltageValid,
           supplyVoltage,
@@ -228,10 +242,16 @@ void handleArm() {
     server.send(409, "application/json", "{\"error\":\"Arming rejected: supply voltage is invalid or out of configured range\"}");
     return;
   }
+  if (!currentWithinSharedLimit(
+        feeders[0].currentA, feeders[1].currentA, MAIN_SUPPLY_CURRENT_LIMIT_A)) {
+    server.send(409, "application/json",
+      "{\"error\":\"Arming rejected: combined feeder current exceeds the provisional shared supply limit\"}");
+    return;
+  }
   bool armedAny = false;
   for (uint8_t i = 0; i < 2; i++) {
     if (feeders[i].calibrated && feeders[i].sensorValid && !feeders[i].faultLatched &&
-        feeders[i].currentA < overcurrentThresholdA - DEFAULT_CURRENT_HYSTERESIS_A) {
+        feeders[i].currentA < feeders[i].thresholdA - DEFAULT_CURRENT_HYSTERESIS_A) {
       setRelay(i, true);
       addEvent(i == 0 ? "Feeder 1 armed by operator" : "Feeder 2 armed by operator");
       armedAny = true;
@@ -278,8 +298,11 @@ void processFeeder(uint8_t index) {
     latchSensorFailure(index);
     return;
   }
-  float sensitivityVPerA = ACS712_SENSITIVITY_MV_PER_A / 1000.0f;
-  float measuredA = fabsf((sensorV - feeders[index].zeroOffsetV) / sensitivityVPerA);
+  float measuredA = calculateCurrentFromSensorVoltage(
+    dividerInputV,
+    ACS_DIVIDER_RATIO,
+    feeders[index].zeroOffsetV,
+    feeders[index].sensitivityMvPerA);
   if (!isfinite(measuredA)) {
     latchSensorFailure(index);
     return;
@@ -289,7 +312,7 @@ void processFeeder(uint8_t index) {
   feeders[index].currentA = max(0.0f, feeders[index].smoothedA);
 
   if (!feeders[index].faultLatched &&
-      overcurrentExceeded(feeders[index].currentA, overcurrentThresholdA)) {
+      overcurrentExceeded(feeders[index].currentA, feeders[index].thresholdA)) {
     if (feeders[index].overLimitSince == 0) feeders[index].overLimitSince = millis();
     if (millis() - feeders[index].overLimitSince >= faultPersistenceMs) {
       feeders[index].faultLatched = true;
@@ -299,13 +322,33 @@ void processFeeder(uint8_t index) {
       addEvent(message);
       digitalWrite(BUZZER_PIN, HIGH);
     }
-  } else if (feeders[index].currentA < overcurrentThresholdA - DEFAULT_CURRENT_HYSTERESIS_A) {
+  } else if (feeders[index].currentA < feeders[index].thresholdA - DEFAULT_CURRENT_HYSTERESIS_A) {
     feeders[index].overLimitSince = 0;
+  }
+}
+
+void enforceSharedSupplyLimit() {
+  if (currentWithinSharedLimit(
+        feeders[0].currentA, feeders[1].currentA, MAIN_SUPPLY_CURRENT_LIMIT_A)) {
+    return;
+  }
+
+  uint8_t isolateIndex = feeders[0].currentA >= feeders[1].currentA ? 0 : 1;
+  if (!feeders[isolateIndex].relayOn) isolateIndex = isolateIndex == 0 ? 1 : 0;
+  if (feeders[isolateIndex].relayOn && !feeders[isolateIndex].faultLatched) {
+    feeders[isolateIndex].faultLatched = true;
+    setRelay(isolateIndex, false);
+    addEvent(isolateIndex == 0
+      ? "Feeder 1 isolated: combined supply current limit"
+      : "Feeder 2 isolated: combined supply current limit");
+    digitalWrite(BUZZER_PIN, HIGH);
   }
 }
 
 void setup() {
   bootTimeMs = millis();
+  feeders[0].thresholdA = FEEDER1_OVERCURRENT_A;
+  feeders[1].thresholdA = FEEDER2_OVERCURRENT_A;
   Serial.begin(115200);
   analogReadResolution(12);
   analogSetPinAttenuation(ACS712_ADC_PIN_1, ADC_11db);
@@ -351,10 +394,23 @@ void loop() {
     lastSampleMs = millis();
     float voltageAdc = readAdcVoltage(VOLTAGE_ADC_PIN);
     supplyVoltage = voltageAdc > 0.0f ? voltageAdc * VOLTAGE_DIVIDER_RATIO : 0.0f;
+    if (isfinite(supplyVoltage)) {
+      smoothedSupplyVoltage = smoothedSupplyVoltage == 0.0f
+        ? supplyVoltage
+        : smoothedSupplyVoltage * 0.7f + supplyVoltage * 0.3f;
+      supplyVoltage = smoothedSupplyVoltage;
+    }
     supplyVoltageValid = voltageAdc > 0.0f &&
       supplyVoltage >= ARM_MIN_SUPPLY_V && supplyVoltage <= ARM_MAX_SUPPLY_V;
+    if (previousSupplyVoltageValid && !supplyVoltageValid) {
+      addEvent("Supply voltage outside configured range");
+    } else if (!previousSupplyVoltageValid && supplyVoltageValid) {
+      addEvent("Supply voltage valid");
+    }
+    previousSupplyVoltageValid = supplyVoltageValid;
     processFeeder(0);
     processFeeder(1);
+    enforceSharedSupplyLimit();
   }
   if (millis() - lastLcdMs >= LCD_INTERVAL_MS) {
     lastLcdMs = millis();

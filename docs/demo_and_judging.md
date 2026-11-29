@@ -22,7 +22,7 @@ Only perform this demonstration after the staged hardware commissioning checklis
 - an unverified relay,
 - an unverified fuse,
 - a disconnected or floating ACS712 output,
-- a load above the 12 V / 2 A supply rating.
+- a load above the 12 V / 1.5 A shared supply limit.
 
 ## Likely judge questions
 

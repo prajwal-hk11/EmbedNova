@@ -4,7 +4,7 @@ Base URL: `http://<ESP32-IP>/`
 
 ## `GET /api/status`
 
-Returns supply voltage, Wi-Fi state, active fault state and both feeder states.
+Returns filtered supply voltage, Wi-Fi state, active fault state, both feeder states, each feeder threshold, nominal sensitivity, calibration state and the 12 V shared supply limit.
 
 ## `GET /api/events`
 

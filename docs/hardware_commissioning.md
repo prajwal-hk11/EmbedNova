@@ -4,6 +4,14 @@
 
 The ESP32 USB diagnostic was uploaded and verified with the main circuit disconnected. Keep the 12 V adapter, 5 V adapter, sensors, LCD, relay modules and loads disconnected for now. The main EMBEDNOVA firmware has **not** been uploaded. Do not reconnect the circuit or apply external power until component identities/ratings, dividers, relay behavior and wiring have been checked.
 
+## Live hardware evidence
+
+- Both ACS712 boards are marked `ACS712T / ELC-30A / 24412`.
+- The `ELC-30A` marking identifies the apparent 30 A ACS712 variant, but the full IC suffix and exact sensitivity remain unverified on an official datasheet or calibration measurement.
+- Firmware now uses a provisionally documented 66 mV/A value for the apparent 30 A variant. It must not be treated as calibrated until the exact IC suffix, datasheet sensitivity and a measured two-point calibration are verified.
+- Relay board and relay-part markings remain unverified.
+- 12 V and 5 V adapter polarities/voltages were checked previously; actual contact and fuse suitability remain unverified.
+
 This is an educational low-voltage DC demonstration, not certified protection equipment. Never connect AC mains, open an adapter, bypass a fuse, or create a short circuit.
 
 ## Pre-power checks
@@ -49,7 +57,7 @@ After the divider and exact module output range have been checked, measure the A
 
 Later, power one sensor from its verified regulated supply with no load current. Measure its OUT and divider-node voltages. The zero-current OUT is expected near the module's documented offset (often near half its supply, but verify the datasheet/module). Firmware calibrates at boot, so both sensors must be powered and unloaded at boot. Confirm displayed current is near zero against a meter before applying a rated load. Repeat independently for the second sensor.
 
-Set `ACS712_SENSITIVITY_MV_PER_A` in `firmware/include/config.h` to the exact variant's documented value. The checked-in 185 mV/A is only the 05B demo default, not a verified physical sensor specification. The 1.50 A fault threshold is also a demonstration value and must be calibrated for the actual rated loads.
+Set `ACS712_NOMINAL_SENSITIVITY_MV_PER_A` in `firmware/include/config.h` only after the exact variant's datasheet value is confirmed. Firmware currently uses 66 mV/A provisionally for an apparent 30 A module; this is not calibrated measurement. The provisionally set 0.50 A feeder thresholds and 1.35 A shared limit must be revised from actual load, fuse, wire and relay ratings before energised use.
 
 ### 7–8. Relays 1 and 2
 

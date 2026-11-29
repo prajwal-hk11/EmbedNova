@@ -15,22 +15,27 @@ constexpr uint32_t LCD_INTERVAL_MS = 2500;
 constexpr uint32_t WIFI_RETRY_MS = 10000;
 constexpr uint32_t SENSOR_SAMPLE_COUNT = 20;
 
-// Unverified demo values: calibrate against the actual ACS712 variant and loads.
-constexpr float DEFAULT_OVERCURRENT_A = 1.50f;
-constexpr uint32_t DEFAULT_FAULT_PERSIST_MS = 500;
-constexpr float DEFAULT_CURRENT_HYSTERESIS_A = 0.15f;
+// Apparent 30 A ACS712 modules. This nominal datasheet value is provisional until
+// the exact IC suffix and a measured two-point calibration are verified.
+constexpr float ACS712_NOMINAL_SENSITIVITY_MV_PER_A = 66.0f;
 
-// Demo default is for ACS712-05B only; verify the installed sensor before use.
-constexpr float ACS712_SENSITIVITY_MV_PER_A = 185.0f;
-// Confirm each relay module's polarity and 3.3 V input compatibility before use.
+// PROVISIONAL low thresholds; actual loads, fuses, wiring and sensor calibration
+// must establish final values. The 12 V adapter is shared and limited to 1.5 A.
+constexpr float FEEDER1_OVERCURRENT_A = 0.50f;
+constexpr float FEEDER2_OVERCURRENT_A = 0.50f;
+constexpr float MAIN_SUPPLY_CURRENT_LIMIT_A = 1.35f; // 90 percent reserve below 1.5 A rating
+constexpr uint32_t DEFAULT_FAULT_PERSIST_MS = 500;
+constexpr float DEFAULT_CURRENT_HYSTERESIS_A = 0.05f;
+
+// Relay polarity and 3.3 V input compatibility remain to be verified physically.
 constexpr bool RELAY1_ACTIVE_HIGH = false;
 constexpr bool RELAY2_ACTIVE_HIGH = false;
 
-// Intended voltage divider: 47 kOhm high, 10 kOhm low.
+// 47 kOhm high / 10 kOhm low voltage-divider ratio.
 constexpr float VOLTAGE_DIVIDER_RATIO = 5.7f;
-// Proposed safer divider: 22 kOhm series, 10 kOhm from ADC node to ground.
+// ACS712 divider: 22 kOhm series / 10 kOhm shunt.
 constexpr float ACS_DIVIDER_RATIO = 32.0f / 10.0f;
 constexpr float ACS_SENSOR_MIN_V = 0.20f;
 constexpr float ACS_SENSOR_MAX_V = 4.80f;
-constexpr float ARM_MIN_SUPPLY_V = 1.0f;
-constexpr float ARM_MAX_SUPPLY_V = 15.0f;
+constexpr float ARM_MIN_SUPPLY_V = 11.0f;
+constexpr float ARM_MAX_SUPPLY_V = 13.5f;

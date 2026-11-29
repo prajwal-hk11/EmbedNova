@@ -25,3 +25,26 @@ inline bool resetSafe(
     supplyV >= supplyMinV &&
     supplyV <= supplyMaxV;
 }
+
+inline bool currentWithinSharedLimit(float feeder1A, float feeder2A, float sharedLimitA)
+{
+  return isfinite(feeder1A) && isfinite(feeder2A) &&
+    isfinite(sharedLimitA) && feeder1A + feeder2A <= sharedLimitA;
+}
+
+inline float calculateCurrentFromSensorVoltage(
+  float adcNodeVoltage,
+  float dividerRatio,
+  float zeroOffsetVoltage,
+  float sensitivityMvPerA)
+{
+  if (!isfinite(adcNodeVoltage) || !isfinite(dividerRatio) ||
+      !isfinite(zeroOffsetVoltage) || !isfinite(sensitivityMvPerA) ||
+      dividerRatio <= 0.0f || sensitivityMvPerA <= 0.0f) {
+    return NAN;
+  }
+  float sensorVoltage = adcNodeVoltage * dividerRatio;
+  if (!isfinite(sensorVoltage)) return NAN;
+  return fabsf((sensorVoltage - zeroOffsetVoltage) /
+    (sensitivityMvPerA / 1000.0f));
+}
