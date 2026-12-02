@@ -1,32 +1,17 @@
-# React + TypeScript + Vite
+# EMBEDNOVA dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React, TypeScript, and Vite frontend for the local software simulators.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Start the simulation API from `..\simulation` on port 3001, then run `npm run dev` from this directory. The Vite dashboard is available at `http://127.0.0.1:5173`.
 
-## React Compiler
+## Routes
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- `/simulation` — AC single-phase circuit and scenario controls.
+- `/dashboard` — AC monitoring dashboard with live API measurements, charts, events, and SMS history.
+- `/dc/simulation` and `/dc/dashboard` — preserved original DC simulator pages.
 
-## Expanding the Oxlint configuration
+The AC pages share one `AcSimulationProvider` and the `/api/ac/*` backend state. The original DC pages retain their `/api/*` backend integration. All AC values and waveforms are labelled as software simulation data, not physical measurements.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Run `npm run build` for TypeScript checking and a production build, and `npm run lint` for Oxlint.

@@ -6,6 +6,8 @@ Demonstrate detection and isolation of one overcurrent feeder while the other fe
 
 Only perform this demonstration after the staged hardware commissioning checklist is complete and the test is configured with rated low-voltage loads.
 
+**Current readiness:** Demonstration is pending physical commissioning and sensor calibration. The latest API sample was zero-offset-only with invalid supply voltage; do not present its zero-current values as verified feeder measurements.
+
 ## Three-minute script
 
 1. **0:00-0:30 — Safety and system overview:** Explain that this is a 12 V DC educational prototype, not an AC grid protection system.
@@ -36,4 +38,4 @@ Feeder faults are handled independently; a fault or sensor failure on one channe
 No. It is an educational DC demonstrator. It does not provide AC mains isolation or certified protection coordination.
 
 **How are relays controlled safely?**
-Relays boot de-energized and are not armed automatically. The arm API requires valid sensors, valid supply voltage and safe current; disarm is independent and opens both outputs.
+Relays boot de-energized and are not armed automatically. The arm API requires full sensor calibration to be configured, valid sensors, valid supply voltage and safe current; disarm is independent and opens both outputs. Zero-offset capture alone is not full calibration.

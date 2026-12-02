@@ -1,5 +1,11 @@
 firmware/include/secrets.h
+**/.env
+**/.env.*
+**/.env.local
+!**/.env.example
 .pio/
 dashboard/node_modules/
 dashboard/dist/
+node_modules/
+simulation/node_modules/
 *.log

@@ -1,0 +1,34 @@
+{
+  "configurations": [
+    {
+      "name": "PlatformIO ESP32 DevKit V1",
+      "configurationProvider": "platformio.platformio-ide",
+      "includePath": [
+        "${workspaceFolder}/firmware/include",
+        "${workspaceFolder}/firmware/src",
+        "${workspaceFolder}/firmware/.pio/libdeps/esp32dev/**",
+        "${env:USERPROFILE}/.platformio/packages/framework-arduinoespressif32/**",
+        "${env:USERPROFILE}/.platformio/packages/framework-arduinoespressif32-esp32-libs/include/**"
+      ],
+      "defines": [
+        "PLATFORMIO=60200",
+        "ARDUINO_ESP32_DEV",
+        "ARDUINO_ARCH_ESP32",
+        "F_CPU=240000000L",
+        "ARDUINO=10812",
+        "ARDUINO_BOARD=\"Espressif ESP32 Dev Module\"",
+        "ARDUINO_VARIANT=\"esp32\""
+      ],
+      "compilerPath": "${env:USERPROFILE}/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-gcc.exe",
+      "compilerArgs": [
+        "-mlongcalls",
+        "-mdisable-hardware-atomics",
+        "-mfix-esp32-psram-cache-issue",
+        "-mfix-esp32-psram-cache-strategy=memw"
+      ],
+      "cStandard": "gnu17",
+      "cppStandard": "gnu++20"
+    }
+  ],
+  "version": 4
+}

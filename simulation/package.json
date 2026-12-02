@@ -1,0 +1,16 @@
+{
+  "name": "embednova-simulation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deterministic Node.js backend for the EmbedNova two-feeder simulator",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

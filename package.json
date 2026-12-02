@@ -1,0 +1,13 @@
+{
+  "name": "embednova-local-simulation",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -k -n BACKEND,DASHBOARD -c blue,cyan \"npm --prefix simulation run dev\" \"npm --prefix dashboard run dev -- --host 127.0.0.1\"",
+    "test": "npm --prefix simulation test",
+    "test:backend": "npm --prefix simulation test",
+    "build": "npm --prefix dashboard run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
